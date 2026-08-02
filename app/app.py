@@ -28,7 +28,7 @@ import matplotlib.pyplot as plt
 from fastai.vision.all import load_learner, PILImage
 from flask import Flask, request, render_template
 
-MODEL_PATH = "best_cleaned_model.pkl"
+MODEL_PATH = "best_v2_model.pkl"
 
 # Below this confidence, flag the result as uncertain rather than asserting
 # Diseased/Healthy. Chosen based on observing errors in the 53-68% range
