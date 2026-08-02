@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Catfish Melanoma Detector</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+            max-width: 720px;
+            margin: 40px auto;
+            padding: 0 20px;
+            color: #1a1a1a;
+            line-height: 1.5;
+        }
+        h1 { font-size: 1.6em; }
+        .subtitle { color: #555; margin-bottom: 24px; }
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        input[type="file"] { margin-bottom: 12px; display: block; }
+        button {
+            background: #d97706;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+        }
+        button:hover { background: #b45309; }
+        .result {
+            font-size: 1.2em;
+            font-weight: 600;
+            margin-top: 16px;
+            white-space: pre-line;
+        }
+        .caveat {
+            background: #fff7ed;
+            border: 1px solid #fdba74;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            color: #9a3412;
+            font-size: 0.95em;
+        }
+        .error {
+            background: #fef2f2;
+            border: 1px solid #fca5a5;
+            border-radius: 8px;
+            padding: 12px;
+            color: #991b1b;
+        }
+        img.overlay {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-top: 16px;
+        }
+        footer {
+            margin-top: 30px;
+            font-size: 0.85em;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐟 Brown Bullhead Catfish Melanoma Detector</h1>
+    <p class="subtitle">
+        Upload a photo of a brown bullhead catfish to get a Diseased / Healthy
+        prediction, along with a heatmap showing which part of the image the
+        model focused on. Predictions the model isn't confident about are
+        flagged rather than stated as fact.
+    </p>
+
+    <div class="card">
+        <strong>This is a research prototype, not a diagnostic tool.</strong>
+        Cross-validated accuracy is approximately 77-81% on a small
+        (124-image) dataset -- see the full write-up and code in the
+        accompanying repository for the complete methodology, known
+        limitations, and interpretability analysis.
+    </div>
+
+    <div class="card">
+        <form method="POST" enctype="multipart/form-data">
+            <input type="file" name="photo" accept="image/*" required>
+            <button type="submit">Analyze</button>
+        </form>
+    </div>
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+
+    {% if result %}
+    <div class="card">
+        <div class="result">{{ result }}</div>
+        {% if caveat %}
+        <div class="caveat">⚠️ {{ caveat }}</div>
+        {% endif %}
+        {% if overlay_b64 %}
+        <img class="overlay" src="data:image/png;base64,{{ overlay_b64 }}" alt="Grad-CAM overlay">
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <footer>
+        Built with fastai (resnet34) + Grad-CAM. Model, code, and full report:
+        see the linked GitHub repository.
+    </footer>
+</body>
+</html>
