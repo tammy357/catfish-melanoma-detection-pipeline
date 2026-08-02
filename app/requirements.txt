@@ -1,0 +1,9 @@
+flask
+fastai==2.7.19
+fastcore==1.7.29
+fastprogress==1.0.3
+torch
+torchvision
+Pillow
+matplotlib
+numpy==1.26.4
