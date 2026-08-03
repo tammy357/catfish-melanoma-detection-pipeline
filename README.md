@@ -2,93 +2,75 @@
 
 An image classifier for detecting transmissible melanoma in brown bullhead
 catfish from photographs, built as a lightweight field-identification aid.
+Built as a side project following the AI x Cancer Omics Hackathon 2026
+(track ST09, Murchison lab / Cambridge).
 
-See **`REPORT.md`** for the full write-up: methodology, a significant
+See **REPORT.md** for the full write-up: methodology, a significant
 data-confound investigation, model performance, interpretability (Grad-CAM)
 analysis, external validation, two rounds of a fish-cropping improvement, an
 ensembling experiment, and known limitations.
 
-## Repository structure
+## Try the live demo
 
-```
-├── REPORT.md                              -- full write-up, start here
-├── notebooks/
-│   └── catfish_melanoma_pipeline.ipynb    -- full pipeline (data prep,
-│                                              training, cross-validation,
-│                                              Grad-CAM, cropping experiments,
-│                                              ensembling)
-├── ensemble_eval.py                       -- standalone script to ensemble
-│                                              two trained models
-├── models/                                -- trained model checkpoints (.pth)
-├── figures/                               -- confusion matrices, Grad-CAM
-│                                              overlays, confound investigation
-│                                              plots
-└── app/                                   -- deployable demo (Flask)
-    ├── app.py
-    ├── requirements.txt
-    ├── templates/index.html
-    └── best_v2_model.pkl                  -- exported model used by the app
-                                               (the "v2" multi-point SAM crop +
-                                               automated QA model -- see
-                                               REPORT.md for why this one was
-                                               chosen as the recommended
-                                               single model)
-```
+**https://employee-henchman-appraiser.ngrok-free.dev**
 
-## Running the demo app
+Upload a catfish photo to get a Diseased/Healthy prediction with a Grad-CAM
+heatmap showing where the model is looking. Note: a brief confirmation page
+may appear first (ngrok free tier) -- just click through it.
 
-The app lets you upload a catfish photo and get a Diseased/Healthy prediction
-with a Grad-CAM heatmap, an uncertainty flag on low-confidence predictions,
-and a basic out-of-distribution guard for unclear photos.
+## Dataset
 
-```bash
-cd app
-pip3 install -r requirements.txt
-python3 app.py
-```
+Raw training images are not included in this repository. The dataset was
+provided by the Murchison lab (Cambridge) as part of the AI x Cancer Omics
+Hackathon 2026 (track ST09). Please contact the lab directly for access to
+the original images.
 
-Then open **http://localhost:7860** in a browser.
+## Cloning this repository
 
-Notes:
-- The `best_v2_model.pkl` file is tracked via **Git LFS** (it's ~87MB). If you
-  clone this repo and the file looks tiny (a few hundred bytes instead of
-  ~87MB), you need Git LFS installed:
-  ```bash
-  brew install git-lfs      # or see git-lfs.github.com for other platforms
-  git lfs install
-  git lfs pull
-  ```
-- Requires `fastai==2.7.19` / `fastcore==1.7.29` specifically (pinned in
-  `requirements.txt`) — newer fastai releases (2.8.x) have a confirmed
-  incompatibility with how this model was exported.
+You will need Git and Git LFS installed:
+- Git: https://git-scm.com/downloads
+- Git LFS: https://git-lfs.github.com
+
+Then run:
+
+    git clone https://github.com/tammy357/catfish-melanoma-detection-pipeline.git
+    cd catfish-melanoma-detection-pipeline
+    git lfs pull
+
+The git lfs pull step is important -- it downloads the actual model file
+(~87MB). Without it the model file will appear as a small placeholder and
+the app will not work.
+
+## Running the demo app locally
+
+You will need Python 3.10 or 3.11 (https://www.python.org/downloads/).
+
+    cd app
+    pip3 install -r requirements.txt
+    python3 app.py
+
+Then open http://localhost:7860 in your browser.
+
+Important: requires fastai==2.7.19 specifically (pinned in requirements.txt).
+Newer fastai releases (2.8.x) have a confirmed incompatibility with how this
+model was exported and will throw an error on startup.
 
 ## Running the full pipeline notebook
 
-Open `notebooks/catfish_melanoma_pipeline.ipynb` in Google Colab (recommended,
-for free GPU access) or a local Jupyter environment with a GPU.
+Open catfish_melanoma_pipeline.ipynb in Google Colab (recommended, free GPU):
+https://colab.research.google.com
 
-The notebook is self-contained and includes:
-1. Setup (package version pins — see the note in the notebook's first
-   section about a confirmed fastai/fastcore compatibility bug)
-2. Data preparation and the collection-date confound investigation
-3. Balancing the dataset to remove the confound
-4. Training and 5-fold cross-validation
-5. Grad-CAM interpretability analysis
-6. External validation on out-of-distribution images
-7. Two rounds of SAM-based fish cropping, with cross-validation for each
-8. An ensembling experiment combining the two cropped models
-
-It assumes your raw dataset is available on Google Drive at
-`catfish_project/catfish_data/` — adjust the `RAW_DATA` path near the top if
+The notebook is self-contained. It assumes your raw dataset is on Google Drive
+at catfish_project/catfish_data/ -- adjust the RAW_DATA path near the top if
 your folder structure differs.
 
 ## Model summary
 
 | Model | Cross-validated accuracy | Notes |
 |---|---|---|
-| Balanced dataset (pre-cropping) | 81.4% ± 6.0% | Highest mean accuracy, but higher variance |
-| Cropped v1 (cleaned) | 77.5% ± 9.2% | Fixed a background-attention issue (Grad-CAM), but highly variable |
-| **Cropped v2 (multi-point + automated QA)** | **76.6% ± 2.8%** | **Recommended**: most stable/reliable, used in the deployed app |
+| Balanced dataset (pre-cropping) | 81.4% +/- 6.0% | Highest mean, but variable |
+| Cropped v1 (cleaned) | 77.5% +/- 9.2% | Fixed background-attention issue, but variable |
+| Cropped v2 (recommended) | 76.6% +/- 2.8% | Most stable -- used in the demo app |
 
-See `REPORT.md` for the full reasoning behind these numbers, including why
-mean accuracy alone doesn't tell the whole story here.
+See REPORT.md for the full reasoning behind these numbers, including why
+mean accuracy alone does not tell the whole story here.
