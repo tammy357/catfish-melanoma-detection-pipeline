@@ -2,8 +2,7 @@
 
 An image classifier for detecting transmissible melanoma in brown bullhead
 catfish from photographs, built as a lightweight field-identification aid.
-Built as a side project following the AI x Cancer Omics Hackathon 2026
-(track ST09, Murchison lab / Cambridge).
+
 
 See **REPORT.md** for the full write-up: methodology, a significant
 data-confound investigation, model performance, interpretability (Grad-CAM)
@@ -12,18 +11,13 @@ ensembling experiment, and known limitations.
 
 ## Try the live demo
 
-**https://employee-henchman-appraiser.ngrok-free.dev**
-
 Upload a catfish photo to get a Diseased/Healthy prediction with a Grad-CAM
 heatmap showing where the model is looking. Note: a brief confirmation page
 may appear first (ngrok free tier) -- just click through it.
 
 ## Dataset
 
-Raw training images are not included in this repository. The dataset was
-provided by the Murchison lab (Cambridge) as part of the AI x Cancer Omics
-Hackathon 2026 (track ST09). Please contact the lab directly for access to
-the original images.
+Raw training images are not included in this repository.
 
 ## Cloning this repository
 
