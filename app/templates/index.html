@@ -6,13 +6,14 @@
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-            max-width: 720px;
+            max-width: 760px;
             margin: 40px auto;
             padding: 0 20px;
             color: #1a1a1a;
             line-height: 1.5;
         }
         h1 { font-size: 1.6em; }
+        h2 { font-size: 1.15em; margin-top: 0; }
         .subtitle { color: #555; margin-bottom: 24px; }
         .card {
             border: 1px solid #ddd;
@@ -31,13 +32,13 @@
             cursor: pointer;
         }
         button:hover { background: #b45309; }
-        .result {
-            font-size: 1.2em;
-            font-weight: 600;
-            margin-top: 16px;
-            white-space: pre-line;
-        }
-        .caveat {
+        .hint { color: #666; font-size: 0.9em; margin-top: 8px; }
+        .result { font-size: 1.2em; font-weight: 600; margin-top: 4px; }
+        .score { color: #555; margin-top: 4px; }
+        .tier-likely { color: #b91c1c; }
+        .tier-possible { color: #b45309; }
+        .tier-none { color: #15803d; }
+        .note {
             background: #fff7ed;
             border: 1px solid #fdba74;
             border-radius: 8px;
@@ -51,63 +52,98 @@
             border: 1px solid #fca5a5;
             border-radius: 8px;
             padding: 12px;
+            margin-bottom: 20px;
             color: #991b1b;
         }
-        img.overlay {
-            max-width: 100%;
-            border-radius: 8px;
-            margin-top: 16px;
+        img.overlay { max-width: 100%; border-radius: 8px; margin-top: 16px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 12px; font-size: 0.95em; }
+        th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; }
+        td.num { font-variant-numeric: tabular-nums; }
+        .download {
+            display: inline-block;
+            margin-top: 12px;
+            color: #b45309;
+            font-weight: 600;
         }
-        footer {
-            margin-top: 30px;
-            font-size: 0.85em;
-            color: #777;
-        }
+        footer { margin-top: 30px; font-size: 0.85em; color: #777; }
     </style>
 </head>
 <body>
     <h1>🐟 Brown Bullhead Catfish Melanoma Detector</h1>
     <p class="subtitle">
-        Upload a photo of a brown bullhead catfish to get a Diseased / Healthy
-        prediction, along with a heatmap showing which part of the image the
-        model focused on. Predictions the model isn't confident about are
-        flagged rather than stated as fact.
+        A screening aid for photos of brown bullhead catfish. It sorts photos into
+        three groups so the likeliest cases get looked at first: likely signs of
+        melanoma, possible signs, or no signs detected. A person should check every
+        photo it flags.
     </p>
 
     <div class="card">
         <strong>This is a research prototype, not a diagnostic tool.</strong>
-        Cross-validated accuracy is approximately 77-81% on a small
-        (124-image) dataset -- see the full write-up and code in the
-        accompanying repository for the complete methodology, known
-        limitations, and interpretability analysis.
-    </div>
-
-    <div class="card">
-        <form method="POST" enctype="multipart/form-data">
-            <input type="file" name="photo" accept="image/*" required>
-            <button type="submit">Analyze</button>
-        </form>
+        On wild photos it was never trained on, it put about 6 in 10 diseased fish
+        in the "likely" group and about 4 in 100 healthy fish there too. It can miss
+        small or faint lesions, and it has only been tested on brown bullheads.
+        See the repository's REPORT.md for how it was trained and tested.
     </div>
 
     {% if error %}
     <div class="error">{{ error }}</div>
     {% endif %}
 
-    {% if result %}
     <div class="card">
-        <div class="result">{{ result }}</div>
-        {% if caveat %}
-        <div class="caveat">⚠️ {{ caveat }}</div>
-        {% endif %}
-        {% if overlay_b64 %}
-        <img class="overlay" src="data:image/png;base64,{{ overlay_b64 }}" alt="Grad-CAM overlay">
+        <h2>Check one photo</h2>
+        <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="mode" value="single">
+            <input type="file" name="photo" accept="image/*{% if heic %},.heic,.heif{% endif %}" required>
+            <button type="submit">Analyze</button>
+        </form>
+
+        {% if single %}
+        <div class="result tier-{{ single.tier }}">{{ single.label }}</div>
+        <div class="score">Score {{ "%.2f"|format(single.score) }} on a scale from 0 to 1
+            (likely from {{ likely }}, possible from {{ possible }})</div>
+        <img class="overlay" src="data:image/png;base64,{{ single.overlay }}" alt="Grad-CAM heatmap">
+        <div class="hint">The heatmap shows the parts of the photo that pushed the score
+            towards melanoma. If it sits on the background rather than the fish, treat the
+            result with extra care.</div>
         {% endif %}
     </div>
-    {% endif %}
+
+    <div class="card">
+        <h2>Check a batch</h2>
+        <form method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="mode" value="batch">
+            <input type="file" name="photos" accept="image/*{% if heic %},.heic,.heif{% endif %}" multiple required>
+            <button type="submit">Check all</button>
+        </form>
+        <div class="hint">Choose as many photos as you like. Each takes about a second,
+            so a few hundred take several minutes. The results come back sorted from most
+            to least likely, with a CSV to download.</div>
+
+        {% if batch is defined %}
+        <p><strong>{{ batch|length }} photos checked:</strong>
+            {{ counts.likely }} likely, {{ counts.possible }} possible, {{ counts.none }} with no signs.</p>
+        <a class="download" download="melanoma_triage.csv"
+           href="data:text/csv;base64,{{ csv_b64 }}">Download the results (CSV)</a>
+        {% if skipped %}
+        <div class="note">Could not read: {{ skipped|join(", ") }}</div>
+        {% endif %}
+        <table>
+            <tr><th>#</th><th>Photo</th><th>Score</th><th>Group</th></tr>
+            {% for r in batch %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ r.file }}</td>
+                <td class="num">{{ "%.2f"|format(r.score) }}</td>
+                <td class="tier-{{ r.tier }}">{{ tiers[r.tier] }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% endif %}
+    </div>
 
     <footer>
-        Built with fastai (resnet34) + Grad-CAM. Model, code, and full report:
-        see the linked GitHub repository.
+        Built with fastai (resnet34) and Grad-CAM. Model v3. Code and full report: see
+        the linked GitHub repository.
     </footer>
 </body>
 </html>
