@@ -9,7 +9,8 @@ for example best_v2_model.pkl. The tier cut-offs below were set for v3.
 The species check (best_species.pkl, optional) names the most likely of six
 species: brown, black and yellow bullhead, channel catfish, burbot and
 brindled madtom. It never hides a photo: the melanoma score is shown for every
-photo, with a note when the fish looks like a channel catfish, burbot or madtom.
+photo, with a note when the fish looks like, or might be, a channel catfish,
+burbot or madtom.
 
 Every photo is scored as the average of four views (original, mirror image,
 rotated +10 and -10 degrees), exactly as in the evaluation reported in
@@ -141,7 +142,8 @@ def call_species(probs):
     The broad group comes first, because the model tells bullheads from channel catfish, burbot and
     madtoms much better than it tells brown, black and yellow bullhead apart. Melanoma's dark
     blotches can also make a bullhead look like one of the spotted species, so another species is
-    only named when the model is very sure, and the note says to check.
+    only named when the model is very sure, and the note says to check. When the answer is
+    "species unclear", a spotted species is one of the two answers, so that gets a note too.
 
     species:    a species' slug, "bullhead_unclear" (a bullhead, but not sure which) or "unclear"
     confidence: the probability behind that answer (for a bullhead, the three bullheads summed)
@@ -170,8 +172,15 @@ def call_species(probs):
     top = others[0] if others and others[0][1] > bullhead else ("bullhead", bullhead)
     alt = ("bullhead", bullhead) if top[0] != "bullhead" else (others[0] if others else ("", 0.0))
     nm = lambda s: "bullhead" if s == "bullhead" else name(s).lower()
+    # Not sure enough to call it a bullhead, so a spotted species is one of the two answers. Without
+    # this note, about half of the channel catfish, burbot and madtoms got no caution (REPORT.md, round 5).
+    spotted = nm(top[0] if top[0] != "bullhead" else alt[0])
+    note = (f"The species check can't tell whether this is a bullhead or a {spotted}. If it is a {spotted}, "
+            "a species with natural spots or mottling, treat the melanoma score as a rough guide, as it has only "
+            "been tested on bullheads. Dark patches from melanoma can also make a bullhead look spotted, so "
+            "please check the species yourself.") if others else ""
     return {"species": "unclear", "confidence": top[1],
-            "label": f"Species unclear: {nm(top[0])} ({top[1]:.0%}) or {nm(alt[0])} ({alt[1]:.0%})", "note": ""}
+            "label": f"Species unclear: {nm(top[0])} ({top[1]:.0%}) or {nm(alt[0])} ({alt[1]:.0%})", "note": note}
 
 
 def species_call(img):

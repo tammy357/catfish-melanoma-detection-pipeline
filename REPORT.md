@@ -347,6 +347,71 @@ it took 30 seconds and flagged one as likely, which has been passed on for
 review. Fishing apps such as Fishbrain are not reached by the scanner; photos
 saved from them can be checked with `triage_folder.py`.
 
+## Round 5: channel catfish, burbot and madtoms
+
+The question: can the melanoma score be trusted on channel catfish, burbot
+and madtoms, which may also get the disease?
+
+**No confirmed cases to test on.** The transmissible melanoma has so far been
+described only in brown bullheads: in Lake Memphremagog (Vermont and Quebec),
+where the genome study sampled brown bullheads only
+([Curd et al. 2026](https://doi.org/10.1038/s41586-026-10828-6)), and as
+melanistic lesions in brown bullheads from Hermon Pond (Maine) and Village
+Pond (New Hampshire) as well
+([Blazer et al. 2026](https://doi.org/10.1111/jfd.70207)). A search of PubMed
+and the web found no reported melanoma in channel catfish or burbot, and the
+iNaturalist searches of December 2026 found no likely case in either species.
+So whether the model detects melanoma in these species can't be measured yet.
+
+**Alerts on presumed-healthy fish.** Every openly licensed photo downloaded
+for the species check was scored the way the app scores it (four views).
+None of them was used to train the melanoma model; 185 were left out because
+they were in the labelled iNaturalist set or might show disease.
+
+| Species | Photos | "Likely" (0.5 and above) | "Possible" (0.25 to 0.5) | Any alert (95% interval) |
+|---|---|---|---|---|
+| Brown bullhead | 451 | 32 (7%) | 33 | 65 (14%; 12–18%) |
+| Black bullhead | 499 | 46 (9%) | 41 | 87 (17%; 14–21%) |
+| Yellow bullhead | 500 | 22 (4%) | 17 | 39 (8%; 6–11%) |
+| Channel catfish | 500 | 65 (13%) | 52 | 117 (23%; 20–27%) |
+| Burbot | 500 | 27 (5%) | 40 | 67 (13%; 11–17%) |
+| Brindled madtom | 305 | 13 (4%) | 7 | 20 (7%; 4–10%) |
+
+These are random iNaturalist photos, not examined fish, so for the bullheads
+a few of the alerts may be real cases. The 92 channel catfish and burbot
+photos scored "likely" were checked by eye, and none showed melanoma-like
+lesions: many were dead fish, distant shots of an angler holding a catch, or
+fish with their natural spots. On channel catfish the app raises an alert on
+about one photo in four, more often than on brown bullheads.
+
+**The species note.** Before this round, the note went on only about half
+of the held-out channel catfish, burbot and madtoms, because those species
+are named only from 90%; of 29 alerts on held-out channel catfish, 17 came
+without the note. "Species unclear" answers now get a note as well, since one
+of their two answers is always one of these species. On the held-out photos
+of the species check:
+
+| True species | Photos | With the note, before | After | Alerts | Alerts with the note, before | After |
+|---|---|---|---|---|---|---|
+| Channel catfish | 98 | 48 | 83 | 29 | 12 | 23 |
+| Burbot | 93 | 53 | 86 | 10 | 5 | 8 |
+| Brindled madtom | 53 | 34 | 47 | 4 | 2 | 4 |
+| Brown bullhead | 83 | 4 | 15 | 9 | 0 | 2 |
+| Black bullhead | 81 | 0 | 9 | 13 | 0 | 0 |
+| Yellow bullhead | 84 | 1 | 11 | 6 | 0 | 1 |
+
+The cost: 15 of the 80 photos of diseased fish in the wild set get a
+"species unclear" answer, so they now carry the note too (before, 1 did).
+The note says that melanoma's dark patches can make a bullhead look spotted
+and asks for the species to be checked, and the score and tier are unchanged.
+Channel catfish that the species check calls a bullhead (15 of 98) still get
+no note: catching those would mean naming more diseased bullheads as other
+species.
+
+The alert cut-offs were not changed. A stricter cut-off for channel catfish
+would cut false alarms, but with no confirmed cases there is no way to know
+what it would miss.
+
 ## Deployed demo application
 
 A demo app was built in Flask with plain HTML, chosen after a Gradio-based
@@ -417,8 +482,11 @@ models built from different preprocessing choices.
   has been tested on wild photos only
 - v3 misses some fish that v2 caught, including small or faint lesions and a
   black bullhead with blotches; the "possible" cut-off (0.25) is provisional
-- The melanoma model was tested on bullheads only, mostly brown bullheads; it
-  has not been tested on channel catfish, burbot or madtoms
+- The melanoma model was tested on bullheads only, mostly brown bullheads.
+  Whether it detects melanoma in channel catfish, burbot or madtoms is
+  untested, as no confirmed cases are known. On presumed-healthy photos it
+  raises an alert on 23% of channel catfish, 13% of burbot and 7% of madtoms
+  (round 5)
 - The species check tells the broad groups (bullhead, channel catfish, burbot,
   madtom) apart much better than brown, black and yellow bullhead, so its
   species answers within the bullheads are a hint. It learned mostly from
@@ -452,6 +520,8 @@ models built from different preprocessing choices.
 - `results/comparison_v2_v3.csv`: the v2 and v3 comparison above
 - `results/species_check_test.csv`: the species check's results on held-out
   observers (round 4)
+- `results/other_species_false_alarms.csv`: alerts on presumed-healthy photos
+  of each of the six species (round 5)
 
 (An earlier version of this list named `models/` and `figures/` folders; they
 were never added to the repository.)
@@ -466,7 +536,9 @@ were never added to the repository.)
    turn up), try larger images for the fine features that separate the
    bullheads, and add an "other fish" class for fish outside the six
 3. Test the melanoma model on confirmed cases in species other than bullheads,
-   if any are found
+   if any are found (the iNaturalist scanner searches channel catfish and
+   burbot by default, so a confirmed find there can become the first test
+   photo)
 4. Run the iNaturalist scanner regularly for the regions being surveyed, and
    keep a list of the candidates it finds and what review made of them
 5. Retrain v3 from ImageNet weights, with the lab photos date-balanced as in

@@ -73,6 +73,7 @@ class TestTools(unittest.TestCase):
                              burbot=.01, brindled_madtom=.01))
         self.assertEqual(fairly_sure["species"], "unclear")  # other species are named only from 0.9
         self.assertTrue(fairly_sure["label"].startswith("Species unclear: channel catfish (80%)"))
+        self.assertIn("bullhead or a channel catfish", fairly_sure["note"])  # unclear answers get a caution too
         mixed = call(p(black_bullhead=.45, brown_bullhead=.3, yellow_bullhead=.15, channel_catfish=.05,
                        burbot=.03, brindled_madtom=.02))
         self.assertEqual(mixed["species"], "bullhead_unclear")
@@ -81,6 +82,9 @@ class TestTools(unittest.TestCase):
         unsure = call(p(channel_catfish=.4, brown_bullhead=.3, burbot=.15, black_bullhead=.1,
                         yellow_bullhead=.03, brindled_madtom=.02))
         self.assertEqual(unsure["species"], "unclear")
+        self.assertTrue(unsure["label"].startswith("Species unclear: bullhead (43%) or channel catfish (40%)"))
+        self.assertIn("If it is a channel catfish", unsure["note"])
+        self.assertEqual(mixed["note"], "")  # likely a bullhead: no caution
 
     def test_web_app(self):
         import app as webapp

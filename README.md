@@ -110,7 +110,10 @@ or changes its melanoma score. The answer is one of:
   the melanoma model has only been tested on bullheads, and melanoma's dark
   patches can also make a bullhead look like them, so check the species
   yourself;
-- **"Species unclear"**, with the two likeliest answers, otherwise.
+- **"Species unclear"**, with the two likeliest answers, otherwise. One of the
+  two is then always a channel catfish, burbot or madtom, so this answer gets
+  a note too: if the fish is that species, treat the melanoma score as a rough
+  guide, and please check the species yourself.
 
 How well it works, on 492 iNaturalist photos from 347 observers it never saw
 in training: it put 411 (84%) in the right broad group (bullhead, channel
@@ -124,10 +127,38 @@ species: it put a third of the diseased fish in the wild photo set outside
 the bullheads. The
 version in the app also learned from photos of diseased bullheads; of 73
 wild photos of diseased fish that it had not seen, it gave that note to one. See
-REPORT.md (round 4) for the details.
+REPORT.md (round 4) for the details. Since round 5, "species unclear" answers
+carry a note too, which also goes on 30 more of those 248 bullheads and on 15
+of the 80 photos of diseased fish in the wild set.
 
 The species model is `app/best_species.pkl`. Without that file the app and
 the tools still run, without the species check.
+
+### Channel catfish, burbot and madtoms
+
+The melanoma model has only been tested on bullheads. Whether it can spot
+melanoma in these three species can't be tested yet, because there are no
+confirmed photos to test it on: so far the transmissible melanoma has been
+described only in brown bullheads, and a search of PubMed and the web found
+no reported melanoma in channel catfish or burbot (REPORT.md, round 5).
+
+What can be measured is how often it raises an alert on fish of these species
+that look healthy. On openly licensed iNaturalist photos that the melanoma
+model never saw in training:
+
+| Species | Photos | "Likely" | "Possible" or "likely" |
+|---|---|---|---|
+| Brown bullhead | 451 | 7% | 14% |
+| Channel catfish | 500 | 13% | 23% |
+| Burbot | 500 | 5% | 13% |
+| Brindled madtom | 305 | 4% | 7% |
+
+So on channel catfish it raises an alert on about one photo in four, more
+often than on brown bullheads; on burbot about as often; on madtoms less.
+None of the 92 channel catfish and burbot photos scored "likely" showed
+melanoma-like lesions when checked by eye. The species note now goes on 85%
+to 92% of held-out photos of these three species, up from 49% to 64% before
+"species unclear" answers carried it.
 
 ## Scanning iNaturalist for possible cases
 
