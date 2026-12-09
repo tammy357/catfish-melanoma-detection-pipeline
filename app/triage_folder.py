@@ -14,7 +14,7 @@ import os
 import sys
 import time
 
-from classifier import IMAGE_EXTENSIONS, MODEL_PATH, TIERS, diseased_score, open_image, tier
+from classifier import IMAGE_EXTENSIONS, MODEL_PATH, SPECIES_ENABLED, TIERS, check, open_image
 
 
 def main():
@@ -31,26 +31,30 @@ def main():
     )
     if not paths:
         sys.exit(f"No photos found in {a.folder} (looked for {', '.join(sorted(IMAGE_EXTENSIONS))}).")
-    print(f"model: {os.path.basename(MODEL_PATH)} | {len(paths)} photos")
+    print(f"model: {os.path.basename(MODEL_PATH)} | species check: {'on' if SPECIES_ENABLED else 'off'} "
+          f"| {len(paths)} photos")
 
     rows, skipped, t0 = [], [], time.time()
     for k, p in enumerate(paths, 1):
         try:
-            s = diseased_score(open_image(p))
-            rows.append((os.path.relpath(p, a.folder), s, tier(s)))
+            r = check(open_image(p))
+            r["file"] = os.path.relpath(p, a.folder)
+            rows.append(r)
         except Exception as e:
             skipped.append((os.path.relpath(p, a.folder), type(e).__name__))
         if k % 25 == 0 or k == len(paths):
             print(f"  {k}/{len(paths)} done ({time.time() - t0:.0f} s)")
 
-    rows.sort(key=lambda r: r[1], reverse=True)
+    rows.sort(key=lambda r: r["score"], reverse=True)
     with open(a.out, "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["rank", "file", "diseased_score", "tier"])
-        for i, (f, s, t) in enumerate(rows, 1):
-            w.writerow([i, f, f"{s:.3f}", t])
+        w.writerow(["rank", "file", "diseased_score", "tier", "species", "species_confidence", "note"])
+        for i, r in enumerate(rows, 1):
+            w.writerow([i, r["file"], f"{r['score']:.3f}", r["tier"], r.get("species", ""),
+                        f"{r['species_confidence']:.2f}" if "species_confidence" in r else "",
+                        r.get("species_note", "")])
 
-    counts = {k: sum(r[2] == k for r in rows) for k in TIERS}
+    counts = {k: sum(r["tier"] == k for r in rows) for k in TIERS}
     print(f"wrote {a.out}: {counts['likely']} likely, {counts['possible']} possible, {counts['none']} with no signs")
     if skipped:
         print(f"could not read {len(skipped)}: " + ", ".join(f"{f} ({e})" for f, e in skipped))

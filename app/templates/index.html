@@ -81,7 +81,11 @@
         <strong>This is a research prototype, not a diagnostic tool.</strong>
         On wild photos it was never trained on, it put about 6 in 10 diseased fish
         in the "likely" group and about 4 in 100 healthy fish there too. It can miss
-        small or faint lesions, and it has only been tested on brown bullheads.
+        small or faint lesions, and its melanoma score has only been tested on bullheads,
+        mostly brown bullheads.{% if species_on %} The species check says which of six
+        species ({{ species_names.values()|join(", ")|lower }}) the fish most likely is.
+        It is surer of the broad group than of which bullhead, it never hides a photo,
+        and it adds a note when the fish looks like a channel catfish, burbot or madtom.{% endif %}
         See the repository's REPORT.md for how it was trained and tested.
     </div>
 
@@ -101,6 +105,10 @@
         <div class="result tier-{{ single.tier }}">{{ single.label }}</div>
         <div class="score">Score {{ "%.2f"|format(single.score) }} on a scale from 0 to 1
             (likely from {{ likely }}, possible from {{ possible }})</div>
+        {% if single.species_label %}
+        <div class="score">Species: {{ single.species_label }}</div>
+        {% if single.species_note %}<div class="note">{{ single.species_note }}</div>{% endif %}
+        {% endif %}
         <img class="overlay" src="data:image/png;base64,{{ single.overlay }}" alt="Grad-CAM heatmap">
         <div class="hint">The heatmap shows the parts of the photo that pushed the score
             towards melanoma. If it sits on the background rather than the fish, treat the
@@ -128,13 +136,14 @@
         <div class="note">Could not read: {{ skipped|join(", ") }}</div>
         {% endif %}
         <table>
-            <tr><th>#</th><th>Photo</th><th>Score</th><th>Group</th></tr>
+            <tr><th>#</th><th>Photo</th><th>Score</th><th>Group</th>{% if species_on %}<th>Species</th>{% endif %}</tr>
             {% for r in batch %}
             <tr>
                 <td>{{ loop.index }}</td>
                 <td>{{ r.file }}</td>
                 <td class="num">{{ "%.2f"|format(r.score) }}</td>
                 <td class="tier-{{ r.tier }}">{{ tiers[r.tier] }}</td>
+                {% if species_on %}<td>{{ r.species_label }}</td>{% endif %}
             </tr>
             {% endfor %}
         </table>

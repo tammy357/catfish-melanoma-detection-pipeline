@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+
+# What the tools write when run from the app folder. These can hold downloaded
+# photos or lists of other people's photos, so keep them out of the repository.
+app/inat_scan/
+app/scan_*/
+app/triage*.csv

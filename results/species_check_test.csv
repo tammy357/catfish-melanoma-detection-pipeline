@@ -1,0 +1,10 @@
+test_set,photos_of,photos,most_likely_species_right,broad_group_right,outside_bullheads,app_named_right,app_named_wrong,app_bullhead_species_unclear,app_species_unclear,app_other_species_note
+"iNaturalist, observers not in training",brown bullhead,83,40,73,,17,10,45,11,4
+"iNaturalist, observers not in training",black bullhead,81,51,74,,29,2,41,9,0
+"iNaturalist, observers not in training",yellow bullhead,84,49,76,,25,6,43,10,1
+"iNaturalist, observers not in training",channel catfish,98,73,73,,48,3,12,35,48
+"iNaturalist, observers not in training",burbot,93,73,72,,50,7,3,33,53
+"iNaturalist, observers not in training",brindled madtom,53,43,43,,33,3,4,13,34
+photos not used in training,"wild photos, diseased",73,,,11,,,24,14,1
+photos not used in training,"wild photos, all others",86,,,19,,,37,22,1
+photos not used in training,lab photos of 9 July (brown bullheads),75,,56,19,19,,28,16,5

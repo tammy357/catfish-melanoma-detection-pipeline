@@ -9,17 +9,28 @@ that a person looks at the likeliest cases first: likely signs of melanoma,
 possible signs, or no signs detected. It is a screening aid, not a diagnosis:
 someone should check every photo it flags.
 
+Two more tools help with surveys of photos posted online:
+
+- **A species check** names the most likely of six species: brown, black and
+  yellow bullhead, channel catfish, burbot and brindled madtom. Photos online
+  are often given the wrong species, and burbot and madtoms have natural
+  mottling that can look like melanoma.
+- **An iNaturalist scanner** checks recent observations from a place and
+  date range and lists the likeliest cases, with links and photo credits.
+
 See **REPORT.md** for the full write-up: methodology, a significant
 data-confound investigation, model performance, interpretability (Grad-CAM)
 analysis, external validation, two rounds of a fish-cropping improvement, an
-ensembling experiment, retraining on wild photos (v3), and known limitations.
+ensembling experiment, retraining on wild photos (v3), the species check, and
+known limitations.
 
 ## Try the live demo
 
-Upload one photo to get its group, its score and a Grad-CAM heatmap showing
-where the model saw signs of melanoma. Or upload a batch of photos and get them
-back sorted from most to least likely, with a CSV to download. Note: a brief
-confirmation page may appear first (ngrok free tier); just click through it.
+Upload one photo to get its group, its score, its likely species and a
+Grad-CAM heatmap showing where the model saw signs of melanoma. Or upload a
+batch of photos and get them back sorted from most to least likely, with a CSV
+to download. Note: a brief confirmation page may appear first (ngrok free
+tier); just click through it.
 
 ## Dataset
 
@@ -27,8 +38,9 @@ Raw training images are not included in this repository.
 
 v3 was trained on the lab photos used for earlier versions, wild photos of
 diseased fish, and 254 openly licensed iNaturalist photos of healthy brown
-bullheads (CC BY, CC BY-NC and CC0). Because some of those photos are CC BY-NC,
-please use the v3 model for non-commercial purposes only.
+bullheads (CC BY, CC BY-NC and CC0). The species check was trained on
+iNaturalist photos under the same three licences. Because many of those photos
+are CC BY-NC, please use both models for non-commercial purposes only.
 
 ## Cloning this repository
 
@@ -74,9 +86,84 @@ From the `app` folder:
     python3 triage_folder.py PATH/TO/PHOTOS --out triage.csv
 
 This checks every photo in the folder and its subfolders and writes a CSV
-ranked from most to least likely, with each photo's score and group. It uses
-the same model and scoring as the app, and takes about a second per photo on
-a laptop.
+ranked from most to least likely, with each photo's score, group and species.
+It uses the same models and scoring as the app, and takes about a second per
+photo (0.8 seconds with both models on two CPU cores).
+
+Photos saved from fishing apps such as Fishbrain can be checked this way:
+save them into a folder and run the command above. (This repository does not
+collect photos from fishing apps itself.)
+
+## The species check
+
+Every result from the app, `triage_folder.py` and `scan_inaturalist.py` also
+says which of six species the fish most likely is: brown, black or yellow
+bullhead, channel catfish, burbot or brindled madtom. It never hides a photo
+or changes its melanoma score. The answer is one of:
+
+- **a bullhead species**, such as "Brown bullhead (84%)", when the three
+  bullheads together are at least 60% likely and one of them is at least 80%;
+- **"Bullhead, species unclear"**, with the three bullheads' shares, when the
+  fish is likely a bullhead but the model can't say which;
+- **channel catfish, burbot or brindled madtom**, only when the model is at
+  least 90% sure, with a note: these species have natural spots or mottling,
+  the melanoma model has only been tested on bullheads, and melanoma's dark
+  patches can also make a bullhead look like them, so check the species
+  yourself;
+- **"Species unclear"**, with the two likeliest answers, otherwise.
+
+How well it works, on 492 iNaturalist photos from 347 observers it never saw
+in training: it put 411 (84%) in the right broad group (bullhead, channel
+catfish, burbot or madtom), but its single most likely species was right for
+only 329 (67%), because brown, black and yellow bullheads are hard to tell
+apart in photos. With the rules above, a bullhead species it names is right
+about three times in four (71 of 93), and it gave the "looks like another
+species" note to 5 of 248 bullheads. A first version, trained on iNaturalist
+photos alone, read melanoma's black blotches as the markings of spotted
+species: it put a third of the diseased fish in the wild photo set outside
+the bullheads. The
+version in the app also learned from photos of diseased bullheads; of 73
+wild photos of diseased fish that it had not seen, it gave that note to one. See
+REPORT.md (round 4) for the details.
+
+The species model is `app/best_species.pkl`. Without that file the app and
+the tools still run, without the species check.
+
+## Scanning iNaturalist for possible cases
+
+From the `app` folder:
+
+    python3 scan_inaturalist.py --place "Nova Scotia" --since 2026-06-01 --out scan_ns
+
+This finds observations of bullheads, channel catfish and burbot from that
+place since that date, downloads up to three photos of each, checks them, and
+writes:
+
+- `scan_ns/scan.csv`: every observation, most likely first, with its score,
+  group, species check, link, licence and photo credit
+- `scan_ns/review.html`: the likely and possible ones, with photos and links
+  to open on iNaturalist
+- `scan_ns/photos/`: the downloaded photos
+
+Useful options: `--until 2026-08-31` (last date), `--taxa "Ameiurus,Lota lota"`
+(scientific names), `--max-obs 500` (default 200, newest first),
+`--quality research` (default: research-grade and needs-ID observations), and
+`--place-id` if a place name is ambiguous. Only openly licensed photos are
+downloaded unless you add `--all-licences`; photos under "all rights reserved"
+are then checked too, but should not be reused or shared. The scanner needs an
+internet connection and pauses between requests, as iNaturalist asks. With
+up to three photos checked per observation, 200 observations take roughly 10
+to 15 minutes.
+
+## Running the tests
+
+From the repository folder, after `git lfs pull`:
+
+    python3 -m unittest discover -s tests
+
+The tests use made-up images and a pretend iNaturalist, so they need no
+internet and no fish photos. They check that the tools run and write what
+they should, not how accurate the models are.
 
 ## Running the full pipeline notebook
 
@@ -89,7 +176,9 @@ your folder structure differs.
 
 The scripts used to retrain and test v3 are in `training/`
 (`train_with_wild.py` and `evaluate_wild.py`); they need the wild photo
-dataset, which is not included here.
+dataset, which is not included here. The species check was made with
+`fetch_species_photos.py` (downloads the iNaturalist photos),
+`train_species.py` and `evaluate_species.py`.
 
 ## Model summary
 

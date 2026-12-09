@@ -6,7 +6,8 @@ from photographs, built as a lightweight field-identification aid. This report
 documents the full pipeline: data preparation, a significant confound discovered
 and corrected mid-project, model performance, interpretability analysis, external
 validation, two rounds of a fish-cropping improvement, an ensembling experiment,
-and the deployed demo application.
+retraining on wild photos (v3), a species check and an iNaturalist scanner
+(round 4), and the deployed demo application.
 
 ## Dataset
 - 200 images total: 90 diseased / 110 healthy
@@ -196,6 +197,156 @@ of 23 wild photos, some earlier wild-photo figures for v2 included photos it
 had been trained on. On the test observations it had never seen, v2 flagged
 26 of 31, the same rate as before, so those figures stand.
 
+**A correction to how v3's testing was described.** The README and the app
+said v3 had only been tested on brown bullheads. Of its 38 wild test photos of
+diseased fish, 14 were stated to be brown bullheads, 5 yellow and 2 black, and
+for 17 the species was not given or uncertain, so "tested on bullheads, mostly
+brown bullheads" is accurate. It has not been tested on channel catfish,
+burbot or madtoms.
+
+## Improvement round 4: a species check and an iNaturalist scanner
+
+**Why.** Surveys of photos posted online (iNaturalist, Fishbrain, reports sent
+to researchers) meet fish whose species is missing or wrong: the three
+bullheads are easy to confuse, and some "bullheads" are channel catfish.
+Melanoma may also occur in other catfish, and channel catfish, burbot and
+brindled madtoms have natural spots or mottling that a melanoma model could
+mistake for disease. So each result should say which species the photo most
+likely shows, and the app should be able to scan iNaturalist directly.
+
+**Data.** Research-grade iNaturalist observations of the six species with a
+photo under CC0, CC BY or CC BY-NC (the same three licences as v3's
+iNaturalist photos), the first such photo of each observation, at most five
+observations per observer, up to 500 per species drawn at random from all of
+them (`training/fetch_species_photos.py`, December 2026):
+
+| Species | Observations available | Photos used | Observers |
+|---|---|---|---|
+| Brown bullhead | 3,604 | 499 | 426 |
+| Black bullhead | 2,728 | 500 | 415 |
+| Yellow bullhead | 3,032 | 500 | 395 |
+| Channel catfish | 8,557 | 500 | 427 |
+| Burbot | 871 | 500 | 365 |
+| Brindled madtom | 427 | 305 | 172 |
+
+That is 2,804 photos from 1,918 observers (2,517 CC BY-NC, 239 CC BY, 48 CC0),
+taken between 1969 and 2026, four in five of them from 2021 on. Six
+observations were left out because the same person posted them on the same day
+as one of the wild photo set's records, so that the check on those photos
+below is independent.
+Observers were split at random, 80% for training and 20% for testing; anyone
+whose photos v3 had seen stayed on the training side. The test side holds 492
+photos from 347 observers (53 to 98 per species).
+
+**Training.** resnet34 with fastai 2.7.19, starting from v3's weights (ImageNet
+weights could not be downloaded here), 224-pixel images, the same augmentation
+as before, one epoch with the body frozen and then eight more. Photos are
+padded to a square rather than cropped, so the tail, fins and chin barbels
+(the features that tell these species apart) stay in view. Each model took
+40 to 50 minutes of training on two CPU cores. The machine used restarted
+twice during training. The first restart stopped the first model, which was
+trained again from the start. The second stopped the second model; carrying on
+from its checkpoint replayed the batches and augmentations it had just seen,
+which made it overfit, so that attempt was dropped and the model trained again
+from the start. The script now saves a checkpoint after every epoch and, when
+it carries on after a stop, draws fresh batches.
+
+**First model: good on iNaturalist photos, wrong on diseased fish.** Trained on
+the iNaturalist photos alone, scored the way the app scores (four views
+averaged), on the 492 test photos:
+
+- the most likely species was right for 344 (70%): 87% of madtoms, 77% of
+  burbot, 72% of channel catfish, 68% of black bullheads, 65% of yellow
+  bullheads and only 54% of brown bullheads;
+- the broad group (bullhead, channel catfish, burbot or madtom) was right for
+  419 (85%), and 232 of 248 bullheads (94%) were called bullheads.
+
+On the wild photo set, though, it put 39 of 117 diseased fish (33%) outside the
+bullheads: 20 as channel catfish, 15 as burbot and 4 as madtoms. Looking at
+them showed nearly all to be bullheads with heavy melanoma: the model, which
+had only seen healthy fish, read the black blotches as the natural markings of
+the spotted species, often with 90% confidence or more. It did the same with
+35% of the lab photos of brown bullheads. A species check like that would hide
+the cases that matter most, so it was not used.
+
+**Second model: with diseased bullheads added.** The same training, with 142
+photos added to the training side only: the wild photos of diseased fish on v3's
+training side whose species the source stated (40 brown, 3 black, 1 yellow
+bullhead), and the lab photos screenshotted on 8 July (98, all brown
+bullheads, copies of wild or iNaturalist photos left out). It is tested on
+the same 492 iNaturalist photos, on the other wild photos, and on the lab photos
+screenshotted on 9 July.
+
+**Results.** Both models scored the way the app scores (four views
+averaged), on the same photos:
+
+| | Model 1 (iNaturalist only) | Model 2 (diseased bullheads added; in the app) |
+|---|---|---|
+| iNaturalist test photos (492): most likely species right | 344 (70%) | 329 (67%) |
+| iNaturalist test photos: broad group right | 419 (85%) | 411 (84%) |
+| Wild photos of diseased fish not used in training (73): put outside the bullheads | 29 | 11 |
+| the same 73: given the "looks like another species" note (rules below) | 7 | 1 |
+| Lab photos of 9 July (75 brown bullheads): put outside the bullheads | 24 | 19 |
+| the same 75: given the note | 7 | 5 |
+
+Model 2 gives up a little on iNaturalist photos, which are nearly all of
+healthy fish, to stop mistaking diseased bullheads for other species, so it is
+the one in the app.
+
+**What the app shows.** The broad group comes first. If the three bullheads
+together are at least 60% likely, the answer is a bullhead: named as brown,
+black or yellow if that species alone is at least 80% likely, and otherwise
+"Bullhead, species unclear" with the three shares. Channel catfish, burbot or
+a madtom is named only from 90%, with a note that the species has natural
+spots or mottling, that the melanoma model was tested on bullheads only, and
+that melanoma can make a bullhead look like it. Anything else is "species
+unclear" with the two likeliest answers. On the iNaturalist test photos:
+
+| True species | Photos | Named right | Named wrong | "Bullhead, species unclear" | "Species unclear" | With the other-species note |
+|---|---|---|---|---|---|---|
+| Brown bullhead | 83 | 17 | 10 | 45 | 11 | 4 |
+| Black bullhead | 81 | 29 | 2 | 41 | 9 | 0 |
+| Yellow bullhead | 84 | 25 | 6 | 43 | 10 | 1 |
+| Channel catfish | 98 | 48 | 3 | 12 | 35 | 48 |
+| Burbot | 93 | 50 | 7 | 3 | 33 | 53 |
+| Brindled madtom | 53 | 33 | 3 | 4 | 13 | 34 |
+
+So a bullhead species, when named, was right 71 times in 93; 5 of the 248
+bullheads got the other-species note; and channel catfish, burbot and madtoms
+were named, with the note, about half the time, and otherwise were mostly
+"species unclear". On the 73 wild photos of diseased fish not used in training, the app
+said brown bullhead for 31, yellow or black bullhead for 3, "bullhead, species
+unclear" for 24 and "species unclear" for 14, and gave the note to one (called
+a channel catfish). On the other 86 wild photos it gave the note to one. On the
+lab photos of 9 July (all brown bullheads, photographed in a way unlike
+anything in the iNaturalist set) it said brown bullhead for 19, black for 7,
+"bullhead, species unclear" for 28, "species unclear" for 16, and gave the note
+to 5. The counts per species are in `results/species_check_test.csv`.
+
+**What this shows.**
+- The check is fairly reliable for the broad group on photos like
+  iNaturalist's, and much less so for which bullhead, so the app leads with
+  the group and names a bullhead species only when the model is sure.
+- A species model trained on photos of healthy fish alone is not safe for
+  this use: it would have labelled the most advanced cases as other species.
+  Photos of diseased bullheads fixed most of that, but nearly all of them were
+  brown bullheads; diseased black and yellow bullheads are still barely
+  represented.
+- The cut-offs (60%, 80% and 90%) were chosen from these same test photos, so
+  they are provisional and should be checked on new photos.
+
+**The iNaturalist scanner.** `app/scan_inaturalist.py` looks up the taxa and
+place by name, pulls observations from the date range (newest first,
+research-grade and needs-ID by default), downloads up to three openly
+licensed photos of each, checks every photo with both models, keeps each
+observation's highest melanoma score, and writes a ranked CSV and a review
+page with thumbnails, links and photo credits. It pauses between requests and
+retries a broken transfer. Besides the tests with a pretend iNaturalist, it
+was run against iNaturalist itself on five recent New Brunswick observations:
+it took 30 seconds and flagged one as likely, which has been passed on for
+review. Fishing apps such as Fishbrain are not reached by the scanner; photos
+saved from them can be checked with `triage_folder.py`.
+
 ## Deployed demo application
 
 A demo app was built in Flask with plain HTML, chosen after a Gradio-based
@@ -217,6 +368,13 @@ when deployed on Hugging Face Spaces. With v3 it works as a screening aid:
 4. **Upright photos and iPhone files**: the rotation stored in a phone photo
    is applied before scoring, and .HEIC photos are read when `pillow-heif` is
    installed.
+5. **Species check** (round 4): each result also names the most likely of six
+   species, or says "bullhead, species unclear" or "species unclear", with a
+   note when the fish may not be a brown bullhead. It never hides a photo, and
+   the batch CSV and `triage_folder.py` get the same columns.
+6. **iNaturalist scanner** (round 4): `app/scan_inaturalist.py` checks recent
+   observations from a place and date range and writes a ranked CSV and a
+   review page with links and photo credits.
 
 For a single photo the app also shows a Grad-CAM heatmap of the parts that
 pushed the score towards melanoma, so a user can check whether the model was
@@ -259,7 +417,18 @@ models built from different preprocessing choices.
   has been tested on wild photos only
 - v3 misses some fish that v2 caught, including small or faint lesions and a
   black bullhead with blotches; the "possible" cut-off (0.25) is provisional
-- Only brown bullheads were tested; the model has no species check
+- The melanoma model was tested on bullheads only, mostly brown bullheads; it
+  has not been tested on channel catfish, burbot or madtoms
+- The species check tells the broad groups (bullhead, channel catfish, burbot,
+  madtom) apart much better than brown, black and yellow bullhead, so its
+  species answers within the bullheads are a hint. It learned mostly from
+  photos of healthy fish, and melanoma's dark patches can still make a
+  bullhead look like a spotted species. Its cut-offs were read from its own
+  test photos, so they are provisional
+- A photo of a fish outside the six species is still given one of the six
+  answers (or "species unclear")
+- The scanner reaches iNaturalist only; photos from Fishbrain or other apps
+  have to be saved into a folder and checked with `triage_folder.py`
 
 ## Files in this repository
 - `catfish_melanoma_pipeline.ipynb`: full pipeline for the lab models: data
@@ -269,13 +438,20 @@ models built from different preprocessing choices.
 - `ensemble_eval.py`: standalone script to ensemble two trained models and
   compare accuracy against each individually
 - `app/`: the Flask demo application. `app.py` (web app with single-photo and
-  batch checks), `classifier.py` (model loading, four-view scoring and the
-  groups), `triage_folder.py` (the batch check for a folder),
-  `best_v3_wild.pkl` (v3, used by the app) and `best_v2_model.pkl` (v2)
+  batch checks), `classifier.py` (model loading, four-view scoring, the
+  groups and the species check's wording), `triage_folder.py` (the batch
+  check for a folder), `scan_inaturalist.py` (the iNaturalist scanner),
+  `best_v3_wild.pkl` (v3, used by the app), `best_species.pkl` (the species
+  check) and `best_v2_model.pkl` (v2)
 - `training/`: `train_with_wild.py` (how v3 was trained) and
-  `evaluate_wild.py` (how v2 and v3 were scored on wild photos). Both need
-  the wild photo dataset, which is not included
+  `evaluate_wild.py` (how v2 and v3 were scored on wild photos), which need
+  the wild photo dataset (not included); `fetch_species_photos.py`,
+  `train_species.py` and `evaluate_species.py` (how the species check was
+  made and tested; the first downloads its photos from iNaturalist)
+- `tests/test_tools.py`: quick checks that the app and tools run
 - `results/comparison_v2_v3.csv`: the v2 and v3 comparison above
+- `results/species_check_test.csv`: the species check's results on held-out
+  observers (round 4)
 
 (An earlier version of this list named `models/` and `figures/` folders; they
 were never added to the repository.)
@@ -285,15 +461,21 @@ were never added to the repository.)
    and collection contexts. Still likely the single highest-leverage next step.
    For v3 in particular: more wild photos of diseased fish, and a fresh set of
    labelled wild photos kept aside to set the app's cut-offs properly
-2. Add a species check (brown, black and yellow bullhead, channel catfish)
-   before the melanoma model, since photos online are often of other species
-3. Retrain v3 from ImageNet weights, with the lab photos date-balanced as in
+2. Give the species check more photos of diseased fish whose species is known
+   (bullheads of all three species, and channel catfish or burbot if cases
+   turn up), try larger images for the fine features that separate the
+   bullheads, and add an "other fish" class for fish outside the six
+3. Test the melanoma model on confirmed cases in species other than bullheads,
+   if any are found
+4. Run the iNaturalist scanner regularly for the regions being surveyed, and
+   keep a list of the candidates it finds and what review made of them
+5. Retrain v3 from ImageNet weights, with the lab photos date-balanced as in
    the earlier rounds, and compare
-4. Re-train the original (pre-cropping) model and complete the originally-planned
+6. Re-train the original (pre-cropping) model and complete the originally-planned
    ensemble comparison (original + cropped), not just the two cropped variants
-5. Run the v1+v2 ensemble through full 5-fold cross-validation to confirm the
+7. Run the v1+v2 ensemble through full 5-fold cross-validation to confirm the
    95.8% single-split result holds as a real, stable effect
-6. Consider ensembling with a second architecture (e.g. resnet18) for further diversity
-7. Investigate a hybrid approach — full image plus a fish mask as an additional
+8. Consider ensembling with a second architecture (e.g. resnet18) for further diversity
+9. Investigate a hybrid approach — full image plus a fish mask as an additional
    input channel, rather than hard cropping — to preserve potentially useful
    context (body shape, size) while still discouraging background reliance

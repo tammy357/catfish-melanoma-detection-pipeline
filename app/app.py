@@ -4,10 +4,10 @@ Brown Bullhead Catfish Melanoma Detector -- Flask app, v3
 A screening aid: it ranks photos so that a person looks at the likeliest
 cases first. It does not diagnose.
 
-  * One photo: a triage tier, the model's score and a Grad-CAM heatmap
-    showing where the model looked.
+  * One photo: a triage tier, the model's score, the species check (when its
+    model file is present) and a Grad-CAM heatmap showing where the model looked.
   * Many photos at once ("Check a batch"): every photo scored, sorted from
-    most to least likely, with a CSV to download.
+    most to least likely, with species and a CSV to download.
 
 Scoring, tiers and the model file live in classifier.py, shared with
 triage_folder.py (the same check for a whole folder, from the command line).
@@ -28,7 +28,7 @@ from flask import Flask, render_template, request
 from PIL import Image
 
 import classifier
-from classifier import TIERS, diseased_score, learn, open_image, tier
+from classifier import TIERS, learn, open_image
 
 app = Flask(__name__)
 
@@ -91,9 +91,9 @@ def heatmap_png(img: Image.Image) -> str:
 
 def check_one(file_storage):
     img = open_image(file_storage.stream)
-    score = diseased_score(img)
-    t = tier(score)
-    return {"tier": t, "label": TIERS[t], "score": score, "overlay": heatmap_png(img)}
+    r = classifier.check(img)
+    r.update(label=TIERS[r["tier"]], overlay=heatmap_png(img))
+    return r
 
 
 def check_batch(files):
@@ -102,16 +102,18 @@ def check_batch(files):
         if not f or not f.filename:
             continue
         try:
-            score = diseased_score(open_image(f.stream))
-            rows.append({"file": f.filename, "score": score, "tier": tier(score)})
+            r = classifier.check(open_image(f.stream))
+            r["file"] = f.filename
+            rows.append(r)
         except Exception as e:  # unreadable or unsupported file: list it, keep going
             skipped.append(f"{f.filename} ({type(e).__name__})")
     rows.sort(key=lambda r: r["score"], reverse=True)
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["rank", "file", "diseased_score", "tier"])
+    w.writerow(["rank", "file", "diseased_score", "tier", "species", "species_confidence", "note"])
     for i, r in enumerate(rows, 1):
-        w.writerow([i, r["file"], f"{r['score']:.3f}", r["tier"]])
+        w.writerow([i, r["file"], f"{r['score']:.3f}", r["tier"], r.get("species", ""),
+                    f"{r['species_confidence']:.2f}" if "species_confidence" in r else "", r.get("species_note", "")])
     counts = {k: sum(r["tier"] == k for r in rows) for k in TIERS}
     csv_b64 = base64.b64encode(out.getvalue().encode("utf-8")).decode("ascii")
     return rows, skipped, counts, csv_b64
@@ -119,7 +121,8 @@ def check_batch(files):
 
 @app.route("/", methods=["GET", "POST"])
 def index():
-    ctx = {"tiers": TIERS, "heic": classifier.HEIC_SUPPORTED,
+    ctx = {"tiers": TIERS, "heic": classifier.HEIC_SUPPORTED, "species_on": classifier.SPECIES_ENABLED,
+           "species_names": classifier.SPECIES_NAMES,
            "likely": classifier.LIKELY_THRESHOLD, "possible": classifier.POSSIBLE_THRESHOLD}
     if request.method == "POST":
         if request.form.get("mode") == "batch":
