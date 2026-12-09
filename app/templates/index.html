@@ -66,6 +66,18 @@
             font-weight: 600;
         }
         footer { margin-top: 30px; font-size: 0.85em; color: #777; }
+        .flag {
+            display: inline-block;
+            background: #fff7ed;
+            border: 1px solid #fdba74;
+            border-radius: 4px;
+            padding: 0 5px;
+            color: #9a3412;
+            font-size: 0.85em;
+            white-space: nowrap;
+        }
+        details.heatmap { margin-top: 14px; }
+        details.heatmap summary { cursor: pointer; color: #555; }
     </style>
 </head>
 <body>
@@ -109,10 +121,21 @@
         <div class="score">Species: {{ single.species_label }}</div>
         {% if single.species_note %}<div class="note">{{ single.species_note }}</div>{% endif %}
         {% endif %}
+        {% if single.tier in ("likely", "possible") %}
         <img class="overlay" src="data:image/png;base64,{{ single.overlay }}" alt="Grad-CAM heatmap">
         <div class="hint">The heatmap shows the parts of the photo that pushed the score
             towards melanoma. If it sits on the background rather than the fish, treat the
             result with extra care.</div>
+        {% else %}
+        <details class="heatmap">
+            <summary>Show the heatmap anyway</summary>
+            <div class="hint">With a score this low, the heatmap is stretched from very faint
+                signals, so it can light up almost anything, including the background. It is
+                hidden by default so it isn't read as a finding, but it can help when you think
+                the photo does show melanoma.</div>
+            <img class="overlay" src="data:image/png;base64,{{ single.overlay }}" alt="Grad-CAM heatmap">
+        </details>
+        {% endif %}
         {% endif %}
     </div>
 
@@ -143,16 +166,24 @@
                 <td>{{ r.file }}</td>
                 <td class="num">{{ "%.2f"|format(r.score) }}</td>
                 <td class="tier-{{ r.tier }}">{{ tiers[r.tier] }}</td>
-                {% if species_on %}<td>{{ r.species_label }}</td>{% endif %}
+                {% if species_on %}<td>{{ r.species_label }}{% if r.species_note %}
+                    <span class="flag" title="{{ r.species_note }}">check species</span>{% endif %}</td>{% endif %}
             </tr>
             {% endfor %}
         </table>
+        {% if batch|selectattr("species_note")|list %}
+        <div class="hint"><span class="flag">check species</span> means the fish looks like a
+            channel catfish, burbot or madtom, which have natural spots or mottling. Melanoma
+            can also make a bullhead look like these, so please check the species yourself.
+            The full note is in the CSV.</div>
+        {% endif %}
         {% endif %}
     </div>
 
     <footer>
-        Built with fastai (resnet34) and Grad-CAM. Model v3. Code and full report: see
-        the linked GitHub repository.
+        Built with fastai (resnet34) and Grad-CAM. Melanoma model v3{% if species_on %},
+        with the species check{% endif %}. Code and full report: see the linked GitHub
+        repository.
     </footer>
 </body>
 </html>
